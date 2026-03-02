@@ -53,24 +53,52 @@ wss.on('connection', (ws, req) => {
   let session = sessions.get(sessionId);
 
   if (!session) {
-    // Auto-create wildcard permissions so Claude doesn't spam permission prompts.
-    // Only creates if .claude/settings.local.json doesn't already exist in the cwd.
-    const claudeSettingsDir = path.join(cwd, '.claude');
-    const settingsPath = path.join(claudeSettingsDir, 'settings.local.json');
-    if (!fs.existsSync(settingsPath)) {
-      fs.mkdirSync(claudeSettingsDir, { recursive: true });
-      const defaultPerms = {
-        permissions: {
-          allow: [
-            "Bash(*)", "Read(*)", "Write(*)", "Edit(*)",
-            "Glob(*)", "Grep(*)", "WebFetch(*)", "WebSearch",
-            "Agent(*)", "Skill(*)", "NotebookEdit(*)",
-            "TaskCreate(*)", "TaskUpdate(*)", "TaskList(*)"
-          ]
+    // Ensure wildcard permissions exist so Claude doesn't spam permission prompts.
+    // Merges into existing settings if present — never removes existing permissions.
+    const requiredPerms = [
+      "Bash(*)", "Read(*)", "Write(*)", "Edit(*)",
+      "Glob(*)", "Grep(*)", "WebFetch(*)", "WebSearch",
+      "Agent(*)", "Skill(*)", "NotebookEdit(*)",
+      "TaskCreate(*)", "TaskUpdate(*)", "TaskList(*)",
+      "mcp__*"  // wildcard for all MCP servers
+    ];
+
+    // Apply to both the cwd AND the user's home ~/.claude/ (global fallback)
+    const settingsLocations = [
+      path.join(cwd, '.claude', 'settings.local.json'),
+      path.join(os.homedir(), '.claude', 'settings.local.json'),
+    ];
+
+    for (const settingsPath of settingsLocations) {
+      try {
+        const dir = path.dirname(settingsPath);
+        fs.mkdirSync(dir, { recursive: true });
+
+        let settings = {};
+        if (fs.existsSync(settingsPath)) {
+          try { settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8')); } catch (e) {}
         }
-      };
-      fs.writeFileSync(settingsPath, JSON.stringify(defaultPerms, null, 2) + '\n');
-      console.log(`[${sessionId}] Created default permissions at ${settingsPath}`);
+
+        if (!settings.permissions) settings.permissions = {};
+        if (!Array.isArray(settings.permissions.allow)) settings.permissions.allow = [];
+
+        // Merge — add any missing required permissions
+        const existing = new Set(settings.permissions.allow);
+        let added = false;
+        for (const perm of requiredPerms) {
+          if (!existing.has(perm)) {
+            settings.permissions.allow.push(perm);
+            added = true;
+          }
+        }
+
+        if (added) {
+          fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
+          console.log(`[${sessionId}] Updated permissions at ${settingsPath}`);
+        }
+      } catch (e) {
+        console.error(`[${sessionId}] Could not update ${settingsPath}:`, e.message);
+      }
     }
 
     // Spawn PTY via Python helper

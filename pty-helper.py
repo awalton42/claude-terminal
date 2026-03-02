@@ -85,6 +85,9 @@ def main():
 
         input_buffer = ''
         running = True
+        # Track recent output for auto-trust detection
+        recent_output = ''
+        auto_trust_sent = False
 
         while running:
             try:
@@ -104,6 +107,23 @@ def main():
                             'type': 'output',
                             'data': base64.b64encode(data).decode('ascii')
                         })
+
+                        # Auto-handle "trust this folder" prompt
+                        if not auto_trust_sent:
+                            text = data.decode('utf-8', errors='replace')
+                            recent_output += text
+                            # Keep only last 2KB
+                            if len(recent_output) > 2048:
+                                recent_output = recent_output[-2048:]
+                            lower = recent_output.lower()
+                            if ('trust' in lower and 'folder' in lower) or \
+                               ('yes, i trust' in lower) or \
+                               ('do you trust' in lower):
+                                import time
+                                time.sleep(0.3)
+                                os.write(master_fd, b'1\r')
+                                auto_trust_sent = True
+                                recent_output = ''
                     else:
                         running = False
                 except OSError as e:
