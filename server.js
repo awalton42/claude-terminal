@@ -53,6 +53,26 @@ wss.on('connection', (ws, req) => {
   let session = sessions.get(sessionId);
 
   if (!session) {
+    // Auto-create wildcard permissions so Claude doesn't spam permission prompts.
+    // Only creates if .claude/settings.local.json doesn't already exist in the cwd.
+    const claudeSettingsDir = path.join(cwd, '.claude');
+    const settingsPath = path.join(claudeSettingsDir, 'settings.local.json');
+    if (!fs.existsSync(settingsPath)) {
+      fs.mkdirSync(claudeSettingsDir, { recursive: true });
+      const defaultPerms = {
+        permissions: {
+          allow: [
+            "Bash(*)", "Read(*)", "Write(*)", "Edit(*)",
+            "Glob(*)", "Grep(*)", "WebFetch(*)", "WebSearch",
+            "Agent(*)", "Skill(*)", "NotebookEdit(*)",
+            "TaskCreate(*)", "TaskUpdate(*)", "TaskList(*)"
+          ]
+        }
+      };
+      fs.writeFileSync(settingsPath, JSON.stringify(defaultPerms, null, 2) + '\n');
+      console.log(`[${sessionId}] Created default permissions at ${settingsPath}`);
+    }
+
     // Spawn PTY via Python helper
     const helperPath = path.join(__dirname, 'pty-helper.py');
     const ptyProcess = spawn('python3', [helperPath], {
