@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Terminal</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app">
+    <!-- Left Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">C</div>
+        <span class="sidebar-title">Claude Terminal</span>
+      </div>
+      <div class="sidebar-sessions" id="session-list"></div>
+      <div class="sidebar-footer">
+        <button class="new-session-btn" id="new-session-btn" title="New Session">
+          + New Session
+        </button>
+        <button class="theme-toggle-btn" id="theme-toggle-btn">
+          <span id="theme-icon">&#9789;</span>
+          <span id="theme-label">Light Mode</span>
+        </button>
+        <button class="theme-toggle-btn" id="shortcuts-toggle-btn">
+          ? Shortcuts
+        </button>
+      </div>
+    </div>
+
+    <!-- Main -->
+    <div class="main">
+      <div class="tab-bar" id="tab-bar">
+        <div class="tab-bar-spacer"></div>
+        <button class="terminal-toggle" id="terminal-toggle" title="Toggle raw terminal (Ctrl+Shift+T)">
+          &#9638; Terminal
+        </button>
+      </div>
+      <div class="content-area">
+        <!-- Chat Panel (main view) -->
+        <div class="chat-panel" id="chat-panel">
+          <div class="chat-messages" id="chat-messages">
+            <div class="empty-state" id="empty-state">
+              <div class="empty-state-icon">&#9654;</div>
+              <div class="empty-state-text">No active sessions</div>
+              <div class="empty-state-hint">Press <kbd>Ctrl+Shift+N</kbd> or click + New Session</div>
+            </div>
+          </div>
+          <div class="chat-input-wrapper" id="chat-input-wrapper">
+            <textarea class="chat-input" id="chat-input" placeholder="Message Claude..." rows="1"></textarea>
+            <button class="chat-send-btn" id="chat-send-btn">&#8593;</button>
+          </div>
+        </div>
+        <!-- Terminal Viewport (toggleable, hidden by default) -->
+        <div class="terminal-viewport terminal-hidden" id="terminal-viewport">
+        </div>
+        <!-- Right Sidebar (Tasks) -->
+        <div class="right-sidebar" id="right-sidebar">
+          <div class="right-sidebar-header">Tasks</div>
+          <div class="task-list" id="task-list">
+            <div class="task-empty" id="task-empty">
+              Tasks will appear here as Claude works through them
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="status-bar">
+        <div class="status-left">
+          <div class="status-indicator">
+            <span class="dot"></span>
+            <span id="status-text">Ready</span>
+          </div>
+        </div>
+        <div class="status-right">
+          <span><kbd>Ctrl+Shift+N</kbd> New</span>
+          <span><kbd>Ctrl+Shift+W</kbd> Close</span>
+          <span><kbd>Ctrl+Shift+]</kbd> Next</span>
+          <span><kbd>Ctrl+Shift+[</kbd> Prev</span>
+          <span><kbd>Ctrl+Shift+T</kbd> Terminal</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shortcuts Panel -->
+  <div class="shortcuts-overlay" id="shortcuts-overlay">
+    <div class="shortcuts-panel">
+      <h2>Keyboard Shortcuts</h2>
+
+      <div class="shortcuts-section">
+        <h3>Sessions</h3>
+        <div class="shortcut-row">
+          <span class="shortcut-label">New session</span>
+          <span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Close session</span>
+          <span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>W</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Next / previous session</span>
+          <span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>]</kbd> <kbd>[</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Jump to session 1-9</span>
+          <span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>1-9</kbd></span>
+        </div>
+      </div>
+
+      <div class="shortcuts-section">
+        <h3>Editing</h3>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Delete word</span>
+          <span class="shortcut-keys"><kbd>Option</kbd><kbd>Backspace</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Delete entire line</span>
+          <span class="shortcut-keys"><kbd>Cmd</kbd><kbd>Backspace</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Jump word left / right</span>
+          <span class="shortcut-keys"><kbd>Option</kbd><kbd>&#8592;</kbd> <kbd>&#8594;</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Jump to line start / end</span>
+          <span class="shortcut-keys"><kbd>Cmd</kbd><kbd>&#8592;</kbd> <kbd>&#8594;</kbd></span>
+        </div>
+      </div>
+
+      <div class="shortcuts-section">
+        <h3>General</h3>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Copy selection</span>
+          <span class="shortcut-keys"><kbd>Cmd</kbd><kbd>C</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Paste</span>
+          <span class="shortcut-keys"><kbd>Cmd</kbd><kbd>V</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Toggle light / dark mode</span>
+          <span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>L</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Toggle raw terminal</span>
+          <span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Rename session</span>
+          <span class="shortcut-keys">Double-click name in sidebar</span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label">Upload files</span>
+          <span class="shortcut-keys">Drag &amp; drop onto terminal</span>
+        </div>
+      </div>
+
+      <button class="shortcuts-close" id="shortcuts-close">Got it</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-web-links@0.11.0/lib/addon-web-links.min.js"></script>
+  <script src="chat-parser.js"></script>
+  <script src="chat-renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

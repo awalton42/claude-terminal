@@ -1,0 +1,13 @@
+{
+  "name": "claude-terminal",
+  "version": "1.0.0",
+  "description": "A beautiful terminal wrapper for Claude Code",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.18.0"
+  }
+}
