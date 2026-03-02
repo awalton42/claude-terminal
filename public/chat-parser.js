@@ -162,7 +162,8 @@ class ChatParser {
     if (rawText === this.lastExtracted) return;
     this.lastExtracted = rawText;
 
-    // Check for permission prompts in the rendered buffer (more reliable than raw feed)
+    // Check for permission prompts in the rendered buffer.
+    // Use a cooldown to prevent spamming — only one permission message per 10 seconds.
     const permCheck = rawText.toLowerCase();
     const hasPermission = (permCheck.includes('do you want to proceed') ||
                            (permCheck.includes('allow') && permCheck.includes('deny')) ||
@@ -170,8 +171,10 @@ class ChatParser {
                            permCheck.includes('command substitution') ||
                            permCheck.includes('wants to run') ||
                            permCheck.includes('wants to execute'));
-    if (hasPermission && this._lastPermissionText !== rawText) {
-      this._lastPermissionText = rawText;
+    const now = Date.now();
+    const permCooldown = 10000; // 10 seconds between permission messages
+    if (hasPermission && (now - (this._lastPermissionTime || 0)) > permCooldown) {
+      this._lastPermissionTime = now;
 
       // Extract a clean description: find the command and the warning
       const meaningful = responseLines
@@ -265,32 +268,8 @@ class ChatParser {
       }
     }
 
-    if (this.skipBuffer) return;
-    const clean = rawData.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '');
-    const hasPermission = /allow.*deny|deny.*allow/i.test(clean) ||
-                          /\(y\/n\)/i.test(clean) ||
-                          /Do you want to proceed/i.test(clean) ||
-                          /wants to (run|execute|read|write|edit|delete)/i.test(clean);
-    if (hasPermission) {
-      // Extract a clean description of what's being requested
-      let description = clean.trim()
-        .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '')  // extra ANSI cleanup
-        .split('\n')
-        .filter(l => l.trim())
-        .slice(0, 5)  // limit to first 5 meaningful lines
-        .join('\n');
-
-      const msg = {
-        id: this.nextId(),
-        type: 'permission',
-        content: description,
-        timestamp: Date.now(),
-        isStreaming: false,
-      };
-      this.messages.push(msg);
-      this.emit('message', msg);
-      this.emit('permission', msg);
-    }
+    // Permission detection is handled in pollBuffer() with proper cooldown.
+    // Raw feed is too chunky and causes duplicate permission messages.
   }
 
   finalizeAssistant() {
